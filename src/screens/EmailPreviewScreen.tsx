@@ -11,7 +11,9 @@ import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import { useSettingsStore } from "../state/settingsStore";
+import { useCardStore } from "../state/cardStore";
 import { getOpenAIClient } from "../api/openai";
+import { sendEmail } from "../api/email-service";
 import type { RootStackParamList } from "../navigation/RootNavigator";
 
 type EmailPreviewScreenProps = NativeStackScreenProps<
@@ -26,8 +28,10 @@ export default function EmailPreviewScreen({
   const insets = useSafeAreaInsets();
   const { template, cardData } = route.params;
   const settings = useSettingsStore((s) => s.settings);
+  const resetCard = useCardStore((s) => s.resetCard);
 
   const [isGenerating, setIsGenerating] = useState(true);
+  const [isSending, setIsSending] = useState(false);
   const [generatedSubject, setGeneratedSubject] = useState("");
   const [generatedBody, setGeneratedBody] = useState("");
   const [error, setError] = useState("");
@@ -104,11 +108,46 @@ Return ONLY the personalization snippet, nothing else.`;
       .replace(/\{personalization_snippet\}/g, personalization);
   };
 
-  const handleConfirmSend = () => {
-    // Navigate to success with confirmation that email will be sent
-    navigation.navigate("Success", {
-      message: `Email preview confirmed! In production, this would send to ${cardData.email}`,
-    });
+  const handleConfirmSend = async () => {
+    try {
+      setIsSending(true);
+
+      const result = await sendEmail({
+        cardData,
+        emailContent: {
+          from: {
+            name: settings.email.senderName,
+            email: settings.email.senderEmail,
+          },
+          to: {
+            name: cardData.name || "Contact",
+            email: cardData.email || "",
+          },
+          subject: generatedSubject,
+          body: generatedBody,
+        },
+        templateId: template.id,
+        confirmationStatus: true,
+      });
+
+      setIsSending(false);
+
+      if (result.success) {
+        // Reset card state
+        resetCard();
+
+        // Navigate to success
+        navigation.navigate("Success", {
+          message: result.message,
+        });
+      } else {
+        alert(result.error || "Failed to send email");
+      }
+    } catch (error) {
+      console.error("Error sending email:", error);
+      setIsSending(false);
+      alert("An error occurred while sending the email");
+    }
   };
 
   const handleCancel = () => {
@@ -282,21 +321,38 @@ Return ONLY the personalization snippet, nothing else.`;
       >
         <Pressable
           onPress={handleConfirmSend}
-          className="bg-green-600 rounded-2xl py-4 items-center mb-3 active:opacity-80"
+          disabled={isSending}
+          className={`rounded-2xl py-4 items-center mb-3 ${
+            isSending ? "bg-green-400" : "bg-green-600 active:opacity-80"
+          }`}
         >
-          <View className="flex-row items-center">
-            <Ionicons name="checkmark-circle" size={20} color="white" />
-            <Text className="text-white text-lg font-semibold ml-2">
-              Confirm & Send Email
-            </Text>
-          </View>
+          {isSending ? (
+            <View className="flex-row items-center">
+              <ActivityIndicator size="small" color="white" />
+              <Text className="text-white text-lg font-semibold ml-2">
+                Sending...
+              </Text>
+            </View>
+          ) : (
+            <View className="flex-row items-center">
+              <Ionicons name="checkmark-circle" size={20} color="white" />
+              <Text className="text-white text-lg font-semibold ml-2">
+                Confirm & Send Email
+              </Text>
+            </View>
+          )}
         </Pressable>
 
         <Pressable
           onPress={handleCancel}
-          className="bg-gray-200 rounded-2xl py-4 items-center active:opacity-80"
+          disabled={isSending}
+          className={`rounded-2xl py-4 items-center ${
+            isSending ? "bg-gray-100" : "bg-gray-200 active:opacity-80"
+          }`}
         >
-          <Text className="text-gray-800 text-lg font-semibold">
+          <Text className={`text-lg font-semibold ${
+            isSending ? "text-gray-400" : "text-gray-800"
+          }`}>
             Cancel / Go Back
           </Text>
         </Pressable>
