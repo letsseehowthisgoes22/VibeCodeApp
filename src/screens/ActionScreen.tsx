@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { View, Text, Pressable, ScrollView, ActivityIndicator } from "react-native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Ionicons } from "@expo/vector-icons";
@@ -28,8 +28,14 @@ export default function ActionScreen({ navigation }: ActionScreenProps) {
   const [selectedAction, setSelectedAction] = useState<ActionType | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
+  // Navigate to Home if no card data
+  useEffect(() => {
+    if (!currentCard) {
+      navigation.navigate("Home");
+    }
+  }, [currentCard, navigation]);
+
   if (!currentCard) {
-    navigation.navigate("Home");
     return null;
   }
 
