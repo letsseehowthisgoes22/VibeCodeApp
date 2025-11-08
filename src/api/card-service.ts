@@ -4,68 +4,105 @@ import type {
   ProcessCardResponse,
   ProcessCardRequest,
 } from "../types/card";
-
-// Replace with your actual backend API URL
-// const API_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL || "https://your-backend-api.com/api";
-// const API_KEY = process.env.EXPO_PUBLIC_API_KEY || "your-api-key-here";
+import { getOpenAIClient } from "./openai";
+import * as FileSystem from "expo-file-system";
 
 /**
- * Scans a business card image and returns parsed data
+ * Scans a business card image and returns parsed data using OpenAI Vision
  * @param imageUri - Local URI of the captured image
  * @returns Parsed business card data
  */
 export async function scanCard(imageUri: string): Promise<ScanCardResponse> {
   try {
-    // For demo purposes, we'll simulate the API call with mock data
-    // In production, replace this with actual API call
+    const openai = getOpenAIClient();
 
-    // Simulate network delay
-    await new Promise((resolve) => setTimeout(resolve, 2000));
-
-    // Mock parsed data - in production, this comes from your backend
-    const mockParsedData: Partial<BusinessCard> = {
-      name: "John Smith",
-      title: "Senior Product Manager",
-      company: "TechCorp Industries",
-      email: "john.smith@techcorp.com",
-      phone: "+1 (555) 123-4567",
-      website: "www.techcorp.com",
-      address: "123 Business Ave, San Francisco, CA 94102",
-    };
-
-    return {
-      success: true,
-      parsedData: mockParsedData,
-    };
-
-    /*
-    // PRODUCTION CODE - Uncomment and modify this when connecting to your backend:
-
-    const formData = new FormData();
-    formData.append('image', {
-      uri: imageUri,
-      type: 'image/jpeg',
-      name: 'business-card.jpg',
-    } as any);
-
-    const response = await fetch(`${API_BASE_URL}/scan-card`, {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${API_KEY}`,
-      },
-      body: formData,
+    // Read the image file as base64
+    const base64Image = await FileSystem.readAsStringAsync(imageUri, {
+      encoding: FileSystem.EncodingType.Base64,
     });
 
-    if (!response.ok) {
-      throw new Error(`API Error: ${response.status}`);
+    // Call OpenAI Vision API to extract business card information
+    const response = await openai.chat.completions.create({
+      model: "gpt-4o-2024-11-20",
+      messages: [
+        {
+          role: "user",
+          content: [
+            {
+              type: "text",
+              text: `You are a business card OCR system. Extract ALL information from this business card image and return it as a JSON object with these exact fields:
+{
+  "name": "full name of the person",
+  "title": "job title",
+  "company": "company name",
+  "email": "email address",
+  "phone": "phone number",
+  "website": "website URL",
+  "address": "full address"
+}
+
+Rules:
+- Only include fields that are clearly visible on the card
+- Return null for fields that are not present
+- Format phone numbers with country code if visible
+- Return ONLY the JSON object, no additional text
+- If no business card is detected, return an empty object {}`,
+            },
+            {
+              type: "image_url",
+              image_url: {
+                url: `data:image/jpeg;base64,${base64Image}`,
+              },
+            },
+          ],
+        },
+      ],
+      max_tokens: 500,
+      temperature: 0.1,
+    });
+
+    const content = response.choices[0]?.message?.content;
+    if (!content) {
+      return {
+        success: false,
+        parsedData: {},
+        error: "No response from OCR service",
+      };
     }
 
-    const data = await response.json();
+    // Parse the JSON response
+    const jsonMatch = content.match(/\{[\s\S]*\}/);
+    if (!jsonMatch) {
+      return {
+        success: false,
+        parsedData: {},
+        error: "Could not parse business card data",
+      };
+    }
+
+    const parsedData = JSON.parse(jsonMatch[0]);
+
+    // Filter out null values
+    const cleanedData: Partial<BusinessCard> = {};
+    for (const [key, value] of Object.entries(parsedData)) {
+      if (value && value !== "null") {
+        cleanedData[key as keyof BusinessCard] = value as string;
+      }
+    }
+
+    // Check if we got any data
+    if (Object.keys(cleanedData).length === 0) {
+      return {
+        success: false,
+        parsedData: {},
+        error: "No business card information detected in image",
+      };
+    }
+
     return {
       success: true,
-      parsedData: data.parsed_data,
+      parsedData: cleanedData,
     };
-    */
   } catch (error) {
     console.error("Error scanning card:", error);
     return {
