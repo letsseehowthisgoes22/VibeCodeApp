@@ -79,8 +79,11 @@ async function enrichCardData(
   company?: string
 ): Promise<EnrichmentSuggestions> {
   try {
+    console.log("[ENRICHMENT] Starting enrichment with:", { name, title, company });
+
     // If we don't have enough data, return empty suggestions
     if (!name && !company) {
+      console.log("[ENRICHMENT] Insufficient data, skipping enrichment");
       return {};
     }
 
@@ -107,6 +110,8 @@ Rules:
 - Return ONLY the JSON object, no additional text
 - If you cannot determine any information with confidence, return {}`;
 
+    console.log("[ENRICHMENT] Calling OpenAI API...");
+
     const response = await openai.chat.completions.create({
       model: "gpt-4o-2024-11-20",
       messages: [{ role: "user", content: prompt }],
@@ -115,17 +120,22 @@ Rules:
     });
 
     const content = response.choices[0]?.message?.content;
+    console.log("[ENRICHMENT] OpenAI response:", content);
+
     if (!content) {
+      console.log("[ENRICHMENT] No content in response");
       return {};
     }
 
     // Parse the JSON response
     const jsonMatch = content.match(/\{[\s\S]*\}/);
     if (!jsonMatch) {
+      console.log("[ENRICHMENT] No JSON found in response");
       return {};
     }
 
     const enrichmentData = JSON.parse(jsonMatch[0]);
+    console.log("[ENRICHMENT] Parsed enrichment data:", enrichmentData);
 
     // Filter out null values and return
     const cleanedData: EnrichmentSuggestions = {};
@@ -135,9 +145,10 @@ Rules:
       }
     }
 
+    console.log("[ENRICHMENT] Cleaned enrichment data:", cleanedData);
     return cleanedData;
   } catch (error) {
-    console.error("Error enriching card data:", error);
+    console.error("[ENRICHMENT] Error enriching card data:", error);
     return {};
   }
 }
@@ -236,16 +247,28 @@ Rules:
 
     // Apply company name imputation
     const imputedCompany = imputeCompanyName(cleanedData.company, cleanedData.email);
+    console.log("[CARD SERVICE] Original company:", cleanedData.company);
+    console.log("[CARD SERVICE] Email:", cleanedData.email);
+    console.log("[CARD SERVICE] Imputed company:", imputedCompany);
+
     if (imputedCompany) {
       cleanedData.company = imputedCompany;
     }
 
     // Get AI enrichment suggestions
+    console.log("[CARD SERVICE] Calling enrichment with:", {
+      name: cleanedData.name,
+      title: cleanedData.title,
+      company: cleanedData.company
+    });
+
     const enrichmentSuggestions = await enrichCardData(
       cleanedData.name,
       cleanedData.title,
       cleanedData.company
     );
+
+    console.log("[CARD SERVICE] Enrichment suggestions received:", enrichmentSuggestions);
 
     return {
       success: true,

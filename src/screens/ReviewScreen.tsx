@@ -28,6 +28,9 @@ export default function ReviewScreen({ navigation }: ReviewScreenProps) {
   const enrichmentSuggestions = useCardStore((s) => s.enrichmentSuggestions);
   const setCurrentCard = useCardStore((s) => s.setCurrentCard);
 
+  console.log("[REVIEW SCREEN] currentCard:", currentCard);
+  console.log("[REVIEW SCREEN] enrichmentSuggestions:", enrichmentSuggestions);
+
   const [name, setName] = useState(currentCard?.name || "");
   const [title, setTitle] = useState(currentCard?.title || "");
   const [company, setCompany] = useState(currentCard?.company || "");
