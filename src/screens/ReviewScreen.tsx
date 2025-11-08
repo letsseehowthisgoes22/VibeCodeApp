@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   View,
   Text,
@@ -50,8 +50,14 @@ export default function ReviewScreen({ navigation }: ReviewScreenProps) {
     linkedinUrl: false,
   });
 
+  // Navigate to Home if no card data
+  useEffect(() => {
+    if (!currentCard) {
+      navigation.navigate("Home");
+    }
+  }, [currentCard, navigation]);
+
   if (!currentCard) {
-    navigation.navigate("Home");
     return null;
   }
 
