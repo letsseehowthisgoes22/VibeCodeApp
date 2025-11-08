@@ -1,6 +1,6 @@
 # BizScan Pro
 
-A beautiful, production-ready business card scanner app with intelligent action routing, real-time OCR, and AI-powered data enrichment. Built with React Native and Expo.
+A beautiful, production-ready business card scanner app with intelligent action routing, real-time OCR, AI-powered data enrichment, and smart email automation. Built with React Native and Expo.
 
 ## Features
 
@@ -11,6 +11,9 @@ A beautiful, production-ready business card scanner app with intelligent action 
 - **Smart Company Name Imputation** - Automatically extracts company names from email domains
 - **AI Data Enrichment** - Intelligent suggestions for company websites, industry, and LinkedIn profiles
 - **Review & Edit with AI Validation** - Manual verification with AI-powered suggestions
+- **Settings Management** - Configure sender email and manage email templates
+- **AI-Powered Email Personalization** - Automatically generates personalized email content
+- **Email Preview & Confirmation** - Review AI-generated emails before sending
 - **Smart Actions** - Three distinct processing paths:
   - Save Only
   - Save & Send Email Template 1
@@ -24,6 +27,7 @@ A beautiful, production-ready business card scanner app with intelligent action 
 - Intuitive touch interactions with haptic-like feedback
 - Fully responsive keyboard handling
 - Clear visual distinction for AI suggestions
+- Modal email preview with safety warnings
 
 ## Tech Stack
 

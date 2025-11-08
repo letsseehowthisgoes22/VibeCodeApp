@@ -6,6 +6,7 @@ import ReviewScreen from "../screens/ReviewScreen";
 import ActionScreen from "../screens/ActionScreen";
 import SuccessScreen from "../screens/SuccessScreen";
 import SettingsScreen from "../screens/SettingsScreen";
+import EmailPreviewScreen from "../screens/EmailPreviewScreen";
 
 export type RootStackParamList = {
   Home: undefined;
@@ -54,6 +55,13 @@ export default function RootNavigator() {
         }}
       />
       <Stack.Screen name="Settings" component={SettingsScreen} />
+      <Stack.Screen
+        name="EmailPreview"
+        component={EmailPreviewScreen}
+        options={{
+          presentation: "modal",
+        }}
+      />
     </Stack.Navigator>
   );
 }

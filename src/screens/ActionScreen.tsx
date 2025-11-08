@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { View, Text, Pressable, ScrollView, ActivityIndicator } from "react-native";
+import { View, Text, Pressable, ScrollView } from "react-native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -10,6 +10,7 @@ import Animated, {
   withSpring,
 } from "react-native-reanimated";
 import { useCardStore } from "../state/cardStore";
+import { useSettingsStore } from "../state/settingsStore";
 import { processCard } from "../api/card-service";
 import type { RootStackParamList } from "../navigation/RootNavigator";
 import type { ActionType } from "../types/card";
@@ -25,8 +26,8 @@ export default function ActionScreen({ navigation }: ActionScreenProps) {
   const currentCard = useCardStore((s) => s.currentCard);
   const setIsProcessing = useCardStore((s) => s.setIsProcessing);
   const resetCard = useCardStore((s) => s.resetCard);
+  const settings = useSettingsStore((s) => s.settings);
   const [selectedAction, setSelectedAction] = useState<ActionType | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
 
   // Navigate to Home if no card data
   useEffect(() => {
@@ -41,34 +42,61 @@ export default function ActionScreen({ navigation }: ActionScreenProps) {
 
   const handleActionSelect = async (actionType: ActionType) => {
     setSelectedAction(actionType);
-    setIsLoading(true);
-    setIsProcessing(true);
 
-    try {
-      const result = await processCard({
-        cardData: currentCard,
-        actionType,
-      });
+    if (actionType === "SAVE_ONLY") {
+      // For save only, process immediately
+      setIsProcessing(true);
 
-      setIsProcessing(false);
-      setIsLoading(false);
+      try {
+        const result = await processCard({
+          cardData: currentCard,
+          actionType,
+        });
 
-      if (result.success) {
-        // Navigate to success screen
-        navigation.navigate("Success", { message: result.message });
-        // Reset card state after a delay
-        setTimeout(() => resetCard(), 500);
-      } else {
-        // Show error - in production, show a proper error modal
-        alert(result.error || "Failed to process card");
+        setIsProcessing(false);
+
+        if (result.success) {
+          navigation.navigate("Success", { message: result.message });
+          setTimeout(() => resetCard(), 500);
+        } else {
+          alert(result.error || "Failed to save card");
+          setSelectedAction(null);
+        }
+      } catch (error) {
+        console.error("Error processing card:", error);
+        setIsProcessing(false);
         setSelectedAction(null);
+        alert("An error occurred while saving");
       }
-    } catch (error) {
-      console.error("Error processing card:", error);
-      setIsProcessing(false);
-      setIsLoading(false);
+    } else {
+      // For email actions, navigate to email preview
+      const templateId = actionType === "SEND_EMAIL_1" ? "template_1" : "template_2";
+      const template = settings.templates.find((t) => t.id === templateId);
+
+      if (!template) {
+        alert("Email template not found");
+        setSelectedAction(null);
+        return;
+      }
+
+      if (!settings.email.senderEmail || !settings.email.senderName) {
+        alert("Please configure your email settings first");
+        navigation.navigate("Settings");
+        setSelectedAction(null);
+        return;
+      }
+
+      // Navigate to email preview
+      navigation.navigate("EmailPreview", {
+        template,
+        cardData: {
+          name: currentCard.name,
+          title: currentCard.title,
+          company: currentCard.company,
+          email: currentCard.email,
+        },
+      });
       setSelectedAction(null);
-      alert("An unexpected error occurred");
     }
   };
 
@@ -84,7 +112,6 @@ export default function ActionScreen({ navigation }: ActionScreenProps) {
         <View className="px-6 py-4 flex-row items-center justify-between">
           <Pressable
             onPress={() => navigation.goBack()}
-            disabled={isLoading}
             className="flex-row items-center"
           >
             <Ionicons name="arrow-back" size={24} color="white" />
@@ -114,8 +141,7 @@ export default function ActionScreen({ navigation }: ActionScreenProps) {
             description="Save this contact to your CRM without sending any emails"
             color="#10b981"
             onPress={() => handleActionSelect("SAVE_ONLY")}
-            disabled={isLoading}
-            isLoading={isLoading && selectedAction === "SAVE_ONLY"}
+            disabled={selectedAction === "SAVE_ONLY"}
           />
 
           <ActionCard
@@ -124,8 +150,7 @@ export default function ActionScreen({ navigation }: ActionScreenProps) {
             description="Save contact and automatically send your first email template"
             color="#3b82f6"
             onPress={() => handleActionSelect("SEND_EMAIL_1")}
-            disabled={isLoading}
-            isLoading={isLoading && selectedAction === "SEND_EMAIL_1"}
+            disabled={selectedAction !== null}
           />
 
           <ActionCard
@@ -134,8 +159,7 @@ export default function ActionScreen({ navigation }: ActionScreenProps) {
             description="Save contact and automatically send your second email template"
             color="#8b5cf6"
             onPress={() => handleActionSelect("SEND_EMAIL_2")}
-            disabled={isLoading}
-            isLoading={isLoading && selectedAction === "SEND_EMAIL_2"}
+            disabled={selectedAction !== null}
           />
         </View>
       </ScrollView>
@@ -150,7 +174,6 @@ interface ActionCardProps {
   color: string;
   onPress: () => void;
   disabled: boolean;
-  isLoading: boolean;
 }
 
 function ActionCard({
@@ -160,7 +183,6 @@ function ActionCard({
   color,
   onPress,
   disabled,
-  isLoading,
 }: ActionCardProps) {
   const scale = useSharedValue(1);
 
@@ -197,11 +219,7 @@ function ActionCard({
             className="w-16 h-16 rounded-2xl items-center justify-center mr-4"
             style={{ backgroundColor: `${color}20` }}
           >
-            {isLoading ? (
-              <ActivityIndicator size="large" color={color} />
-            ) : (
-              <Ionicons name={icon} size={32} color={color} />
-            )}
+            <Ionicons name={icon} size={32} color={color} />
           </View>
           <View className="flex-1">
             <Text className="text-gray-900 text-xl font-bold mb-1">
@@ -211,9 +229,7 @@ function ActionCard({
               {description}
             </Text>
           </View>
-          {!isLoading && (
-            <Ionicons name="chevron-forward" size={24} color="#d1d5db" />
-          )}
+          <Ionicons name="chevron-forward" size={24} color="#d1d5db" />
         </View>
       </View>
     </AnimatedPressable>
