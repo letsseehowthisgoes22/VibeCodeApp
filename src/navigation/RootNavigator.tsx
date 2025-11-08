@@ -5,6 +5,7 @@ import CameraScreen from "../screens/CameraScreen";
 import ReviewScreen from "../screens/ReviewScreen";
 import ActionScreen from "../screens/ActionScreen";
 import SuccessScreen from "../screens/SuccessScreen";
+import SettingsScreen from "../screens/SettingsScreen";
 
 export type RootStackParamList = {
   Home: undefined;
@@ -12,6 +13,22 @@ export type RootStackParamList = {
   Review: undefined;
   Action: undefined;
   Success: { message: string };
+  Settings: undefined;
+  Templates: undefined;
+  EmailPreview: {
+    template: {
+      id: string;
+      name: string;
+      subject: string;
+      body: string;
+    };
+    cardData: {
+      name?: string;
+      title?: string;
+      company?: string;
+      email?: string;
+    };
+  };
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -36,6 +53,7 @@ export default function RootNavigator() {
           presentation: "modal",
         }}
       />
+      <Stack.Screen name="Settings" component={SettingsScreen} />
     </Stack.Navigator>
   );
 }

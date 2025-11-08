@@ -3,6 +3,7 @@ import { View, Text, Pressable } from "react-native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -18,6 +19,7 @@ type HomeScreenProps = {
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 export default function HomeScreen({ navigation }: HomeScreenProps) {
+  const insets = useSafeAreaInsets();
   const scale = useSharedValue(1);
 
   const animatedStyle = useAnimatedStyle(() => ({
@@ -48,6 +50,19 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
         end={{ x: 1, y: 1 }}
         style={{ flex: 1 }}
       >
+        {/* Settings Button */}
+        <View
+          className="absolute top-0 right-0 z-10 px-6"
+          style={{ paddingTop: insets.top + 12 }}
+        >
+          <Pressable
+            onPress={() => navigation.navigate("Settings")}
+            className="bg-white/20 rounded-full p-3 active:opacity-70"
+          >
+            <Ionicons name="settings-outline" size={24} color="white" />
+          </Pressable>
+        </View>
+
         <View className="flex-1 px-6 justify-center items-center">
           {/* App Title */}
           <View className="items-center mb-12">
