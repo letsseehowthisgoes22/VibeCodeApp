@@ -21,6 +21,7 @@ export default function CameraScreen({ navigation }: CameraScreenProps) {
   const [isCapturing, setIsCapturing] = useState(false);
 
   const setCurrentCard = useCardStore((s) => s.setCurrentCard);
+  const setEnrichmentSuggestions = useCardStore((s) => s.setEnrichmentSuggestions);
   const setIsScanning = useCardStore((s) => s.setIsScanning);
 
   if (!permission) {
@@ -89,6 +90,11 @@ export default function CameraScreen({ navigation }: CameraScreenProps) {
           imageUri: manipulatedImage.uri,
           ...result.parsedData,
         });
+
+        // Store enrichment suggestions separately
+        if (result.enrichmentSuggestions) {
+          setEnrichmentSuggestions(result.enrichmentSuggestions);
+        }
 
         // Navigate to review screen
         navigation.navigate("Review");

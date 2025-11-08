@@ -11,6 +11,13 @@ export interface BusinessCard {
   notes?: string;
 }
 
+export interface EnrichmentSuggestions {
+  company?: string;
+  website?: string;
+  industry?: string;
+  linkedinUrl?: string;
+}
+
 export type ActionType = "SAVE_ONLY" | "SEND_EMAIL_1" | "SEND_EMAIL_2";
 
 export interface ProcessCardRequest {
@@ -21,6 +28,7 @@ export interface ProcessCardRequest {
 export interface ScanCardResponse {
   success: boolean;
   parsedData: Partial<BusinessCard>;
+  enrichmentSuggestions?: EnrichmentSuggestions;
   error?: string;
 }
 

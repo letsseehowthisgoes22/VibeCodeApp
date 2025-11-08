@@ -3,9 +3,144 @@ import type {
   ScanCardResponse,
   ProcessCardResponse,
   ProcessCardRequest,
+  EnrichmentSuggestions,
 } from "../types/card";
 import { getOpenAIClient } from "./openai";
 import * as FileSystem from "expo-file-system";
+
+/**
+ * List of common free email providers
+ */
+const FREE_EMAIL_PROVIDERS = [
+  "gmail.com",
+  "yahoo.com",
+  "hotmail.com",
+  "outlook.com",
+  "icloud.com",
+  "aol.com",
+  "mail.com",
+  "protonmail.com",
+  "zoho.com",
+  "yandex.com",
+];
+
+/**
+ * Imputes company name from email domain if company is missing
+ * @param company - Current company name (may be empty or generic)
+ * @param email - Email address
+ * @returns Imputed company name or original company
+ */
+function imputeCompanyName(company: string | undefined, email: string | undefined): string | undefined {
+  // If company exists and is not empty, return it
+  if (company && company.trim().length > 0) {
+    return company;
+  }
+
+  // If no email, return undefined
+  if (!email || !email.includes("@")) {
+    return undefined;
+  }
+
+  // Extract domain from email
+  const domain = email.split("@")[1]?.toLowerCase();
+  if (!domain) {
+    return undefined;
+  }
+
+  // Check if it's a free email provider
+  if (FREE_EMAIL_PROVIDERS.includes(domain)) {
+    return undefined;
+  }
+
+  // Extract company name from domain
+  // Remove TLD (.com, .net, .co.uk, etc.)
+  let companyName = domain.split(".")[0];
+
+  // Remove hyphens and dots, capitalize words
+  companyName = companyName
+    .replace(/[-_.]/g, " ")
+    .split(" ")
+    .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(" ");
+
+  return companyName;
+}
+
+/**
+ * Enriches business card data using AI lookup
+ * @param name - Person's name
+ * @param title - Job title
+ * @param company - Company name
+ * @returns Enrichment suggestions
+ */
+async function enrichCardData(
+  name?: string,
+  title?: string,
+  company?: string
+): Promise<EnrichmentSuggestions> {
+  try {
+    // If we don't have enough data, return empty suggestions
+    if (!name && !company) {
+      return {};
+    }
+
+    const openai = getOpenAIClient();
+
+    const prompt = `You are a business contact enrichment system. Based on the following information, suggest additional data about this business contact. Return ONLY a JSON object with these fields:
+{
+  "company": "official company name (if you can determine it)",
+  "website": "company website URL",
+  "industry": "industry sector",
+  "linkedinUrl": "LinkedIn profile or company URL"
+}
+
+Contact Information:
+- Name: ${name || "Unknown"}
+- Title: ${title || "Unknown"}
+- Company: ${company || "Unknown"}
+
+Rules:
+- Only include fields where you have high confidence
+- Return null for fields you cannot determine
+- For website, include full URL with https://
+- For LinkedIn, prefer company page over personal profile if company is known
+- Return ONLY the JSON object, no additional text
+- If you cannot determine any information with confidence, return {}`;
+
+    const response = await openai.chat.completions.create({
+      model: "gpt-4o-2024-11-20",
+      messages: [{ role: "user", content: prompt }],
+      max_tokens: 300,
+      temperature: 0.3,
+    });
+
+    const content = response.choices[0]?.message?.content;
+    if (!content) {
+      return {};
+    }
+
+    // Parse the JSON response
+    const jsonMatch = content.match(/\{[\s\S]*\}/);
+    if (!jsonMatch) {
+      return {};
+    }
+
+    const enrichmentData = JSON.parse(jsonMatch[0]);
+
+    // Filter out null values and return
+    const cleanedData: EnrichmentSuggestions = {};
+    for (const [key, value] of Object.entries(enrichmentData)) {
+      if (value && value !== "null" && typeof value === "string") {
+        cleanedData[key as keyof EnrichmentSuggestions] = value;
+      }
+    }
+
+    return cleanedData;
+  } catch (error) {
+    console.error("Error enriching card data:", error);
+    return {};
+  }
+}
 
 /**
  * Scans a business card image and returns parsed data using OpenAI Vision
@@ -99,9 +234,23 @@ Rules:
       };
     }
 
+    // Apply company name imputation
+    const imputedCompany = imputeCompanyName(cleanedData.company, cleanedData.email);
+    if (imputedCompany) {
+      cleanedData.company = imputedCompany;
+    }
+
+    // Get AI enrichment suggestions
+    const enrichmentSuggestions = await enrichCardData(
+      cleanedData.name,
+      cleanedData.title,
+      cleanedData.company
+    );
+
     return {
       success: true,
       parsedData: cleanedData,
+      enrichmentSuggestions,
     };
   } catch (error) {
     console.error("Error scanning card:", error);
